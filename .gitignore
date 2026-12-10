@@ -1,0 +1,5 @@
+# configuración local de Claude
+.claude/
+
+# copia duplicada de la presentación original
+pagina-webinar/
