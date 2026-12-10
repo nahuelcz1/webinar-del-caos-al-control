@@ -2,18 +2,20 @@
 
 Presentación web del webinar de Punto OK (18/12/2026), con el método ORDEN en 5 pasos.
 
-- `presentacion.html`: presentación web interactiva (31 slides).
-- `index.html`: versión original en formato de diapositivas 16:9.
+Publicada en https://nahuelcz1.github.io/webinar-del-caos-al-control/
 
-## Cómo verla
+- `index.html`: presentación web interactiva (31 slides).
+- `original.html`: versión original en formato de diapositivas 16:9.
 
-Abrí `presentacion.html` en Chrome, o levantá un servidor local en esta carpeta:
+## Cómo verla en tu equipo
+
+Abrí `index.html` en Chrome, o levantá un servidor local en esta carpeta:
 
 ```
 python -m http.server 5178
 ```
 
-y entrá a http://localhost:5178/presentacion.html
+y entrá a http://localhost:5178/
 
 ## Atajos
 
