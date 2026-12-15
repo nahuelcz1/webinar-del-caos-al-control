@@ -7,7 +7,7 @@
 <link rel="icon" href="images/punto-ok-logo.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="presentacion.css?v=2">
+<link rel="stylesheet" href="presentacion.css?v=4">
 </head>
 <body class="pinned">
 <p class="sr-only" id="status" aria-live="polite"></p>
@@ -247,11 +247,31 @@
   </div>
   <div class="g-shift">
    <figure class="card shifts" data-a>
+    <div class="sh-top">
+     <span class="sh-clock"><i></i><b id="shClock">06:00</b></span>
+     <span class="sh-count"><b id="shCount">0</b> de 4 turnos trabajando ahora</span>
+    </div>
     <div class="sh-axis"><span>06h</span><span>09h</span><span>12h</span><span>15h</span><span>18h</span><span>21h</span></div>
-    <div class="sh-row"><span>Fijo</span><div class="sh-track"><i style="--l:20%;--w:60%"></i></div></div>
-    <div class="sh-row"><span>Rotativo</span><div class="sh-track"><i style="--l:0%;--w:47%"></i><i class="soft" style="--l:53%;--w:47%"></i></div></div>
-    <div class="sh-row"><span>Flexible</span><div class="sh-track"><i class="flex" style="--l:12%;--w:72%"></i></div></div>
-    <div class="sh-row"><span>Cortado</span><div class="sh-track"><i style="--l:20%;--w:25%"></i><i style="--l:62%;--w:28%"></i></div></div>
+    <div class="sh-rows" id="shRows">
+     <div class="sh-row" tabindex="0" data-info="<b>Fijo:</b> de 09:00 a 18:00 todos los días, con la tolerancia de llegada que definas.">
+      <span class="sh-name">Fijo<em></em></span>
+      <div class="sh-track"><i data-s="9" data-e="18"></i></div>
+     </div>
+     <div class="sh-row" tabindex="0" data-info="<b>Rotativo:</b> una semana de mañana (06:00–13:00) y otra de tarde (14:00–21:00). El sistema sabe qué turno le toca a cada uno.">
+      <span class="sh-name">Rotativo<em></em><small id="shWeek">Semana 1</small></span>
+      <div class="sh-track"><i class="rot" data-s="6" data-e="13" data-week="1"></i><i class="rot" data-s="14" data-e="21" data-week="2"></i></div>
+     </div>
+     <div class="sh-row" tabindex="0" data-info="<b>Flexible:</b> núcleo fijo de 10:00 a 16:00, con entrada y salida libres dentro del margen rayado.">
+      <span class="sh-name">Flexible<em></em></span>
+      <div class="sh-track"><i class="flex" data-s="7.5" data-e="10"></i><i data-s="10" data-e="16"></i><i class="flex" data-s="16" data-e="18.5"></i></div>
+     </div>
+     <div class="sh-row" tabindex="0" data-info="<b>Cortado:</b> de 09:00 a 13:00 y de 16:00 a 20:00, con intervalo al mediodía. En gastronomía llega a 6 marcaciones por día.">
+      <span class="sh-name">Cortado<em></em></span>
+      <div class="sh-track"><i data-s="9" data-e="13"></i><span class="sh-gap" style="--gs:13;--ge:16">intervalo</span><i data-s="16" data-e="20"></i></div>
+     </div>
+     <div class="sh-now" id="shNow" aria-hidden="true"></div>
+    </div>
+    <p class="sh-info" id="shInfo" aria-live="polite"></p>
     <figcaption>Esquema ilustrativo de tipos de turno con intervalos.</figcaption>
    </figure>
    <div class="stack">
@@ -609,6 +629,6 @@
  <div class="ov-grid" id="ovGrid"></div>
 </div>
 
-<script src="presentacion.js?v=2"></script>
+<script src="presentacion.js?v=3"></script>
 </body>
 </html>

@@ -222,6 +222,68 @@
     }, 5000);
   }
 
+  /* slide 14: turnos con una hora que avanza (o que se mueve con el mouse) */
+  const shRows = $('#shRows');
+  if (shRows) {
+    const shSlide = shRows.closest('.slide'), rows = $$('.sh-row', shRows), nowEl = $('#shNow');
+    const clock = $('#shClock'), countEl = $('#shCount'), info = $('#shInfo'), weekEl = $('#shWeek'), hand = $('.sh-clock i', shSlide);
+    const defInfo = info.innerHTML;
+    $$('.sh-track i', shRows).forEach(b => {
+      const s = +b.dataset.s, e = +b.dataset.e;
+      b.style.setProperty('--l', (s - 6) / 15 * 100 + '%'); b.style.setProperty('--w', (e - s) / 15 * 100 + '%');
+    });
+    let t = 6, scrub = null, week = 1, prevT = performance.now();
+    const fmt = h => { const m = Math.floor(h * 60 / 5) * 5; return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); };
+    const setWeek = w => {
+      week = w; weekEl.textContent = w === 1 ? 'Semana 1 · mañana' : 'Semana 2 · tarde';
+      $$('.rot', shRows).forEach(b => b.classList.toggle('off', +b.dataset.week !== w));
+    };
+    const hourAt = x => { const tr = $('.sh-track', rows[0]).getBoundingClientRect(); return Math.max(6, Math.min(21, 6 + (x - tr.left) / tr.width * 15)); };
+    function render(h) {
+      const tr = $('.sh-track', rows[0]).getBoundingClientRect(), rr = shRows.getBoundingClientRect();
+      nowEl.style.left = (tr.left - rr.left + (h - 6) / 15 * tr.width) + 'px';
+      clock.textContent = fmt(h); hand.style.setProperty('--hand', (h / 12 * 360 + 180) + 'deg');
+      let n = 0;
+      rows.forEach(r => {
+        let working = false;
+        $$('.sh-track i', r).forEach(b => {
+          const on = !b.classList.contains('off') && h >= +b.dataset.s && h < +b.dataset.e;
+          b.classList.toggle('on', on); if (on) working = true;
+        });
+        r.classList.toggle('working', working); if (working) n++;
+      });
+      countEl.textContent = n;
+    }
+    function loop(now) {
+      const dt = Math.min(100, now - prevT); prevT = now;
+      if (shSlide.classList.contains('is-active')) {
+        if (scrub === null) {
+          t += dt / 1000 * 1.25;               // un día completo (06 a 21 h) en 12 segundos
+          if (t >= 21) { t = 6; setWeek(week === 1 ? 2 : 1); }
+        }
+        render(scrub ?? t);
+      }
+      requestAnimationFrame(loop);
+    }
+    const showInfo = html => { if (info.innerHTML !== html) info.innerHTML = html; };
+    shRows.addEventListener('pointermove', e => {
+      scrub = hourAt(e.clientX);
+      const row = e.target.closest('.sh-row');
+      rows.forEach(r => r.classList.toggle('hl', r === row));
+      shRows.classList.toggle('hovering', !!row);
+      showInfo(row ? row.dataset.info : defInfo);
+    });
+    shRows.addEventListener('pointerleave', () => {
+      if (scrub !== null) t = scrub; scrub = null;
+      rows.forEach(r => r.classList.remove('hl')); shRows.classList.remove('hovering'); showInfo(defInfo);
+    });
+    rows.forEach(r => {
+      r.addEventListener('focus', () => { r.classList.add('hl'); shRows.classList.add('hovering'); showInfo(r.dataset.info); });
+      r.addEventListener('blur', () => { r.classList.remove('hl'); shRows.classList.remove('hovering'); showInfo(defInfo); });
+    });
+    setWeek(1); requestAnimationFrame(loop);
+  }
+
   /* marcador: los trazos se desvanecen solos después de unos segundos */
   const ink = $('#ink'), ctx = ink.getContext('2d'), mBtn = $('#markerBtn');
   const LIFE = 4500, FADE = 1100; let strokes = [], cur_s = null, raf = 0;
