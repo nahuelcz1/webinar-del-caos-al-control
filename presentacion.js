@@ -3,6 +3,7 @@
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const root = document.documentElement;
   root.classList.add('js');
+  let genyCapture = false; // true mientras se está tocando el teléfono en vivo
   const body = document.body;
   const deck = $('#deck'), slides = $$('.slide'), N = slides.length;
   const reduce = false; // las animaciones se muestran siempre, aunque Windows tenga desactivados los efectos de animación
@@ -150,7 +151,8 @@
   $('#nextBtn').onclick = next; $('#prevBtn').onclick = prev;
 
   addEventListener('keydown', e => {
-    if (e.target.closest('input,textarea')) return;
+    if (e.target.closest('input,textarea,select')) return;
+    if (genyCapture) return; // mientras usás el teléfono en vivo, el teclado es para la app
     if (!ov.hidden) { if (e.key === 'Escape') openOv(false); return; }
     const k = e.key;
     if (['ArrowRight', 'PageDown', ' '].includes(k)) { if (k === ' ' && e.target.closest('button')) return; e.preventDefault(); next(); }
@@ -167,6 +169,7 @@
   let wheelLock = 0;
   addEventListener('wheel', e => {
     if (!ov.hidden || Math.abs(e.deltaX) < Math.abs(e.deltaY) || Math.abs(e.deltaX) < 30) return;
+    if (e.target.closest && e.target.closest('.geny-phone')) return;
     const now = Date.now(); if (now < wheelLock) return; wheelLock = now + 900;
     e.deltaX > 0 ? next() : prev();
   }, { passive: true });
@@ -302,6 +305,245 @@
       r.addEventListener('blur', () => { r.classList.remove('hl'); shRows.classList.remove('hovering'); showInfo(defInfo); });
     });
     setWeek(1); requestAnimationFrame(loop);
+  }
+
+  /* slide "app en vivo": teléfono de Genymotion SaaS dentro de la página.
+     El token de la API NO está en el código: se carga desde el panel ⚙ y queda solo en este navegador. */
+  const genyPhone = $('#genyPhone');
+  if (genyPhone) {
+    const GENY = 'https://api.geny.io/cloud';
+    const PLAYER = 'https://cdn.jsdelivr.net/npm/@genymotion/device-web-player@4.2.1/dist/';
+    const store = {
+      get: k => { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } },
+      set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} },
+      del: k => { try { localStorage.removeItem(k); } catch (e) {} }
+    };
+    const startBtn = $('#genyStart'), stopBtn = $('#genyStop'), gear = $('#genyGear'), cfg = $('#genyCfg');
+    const tokenIn = $('#genyToken'), recipeSel = $('#genyRecipe'), statusEl = $('#genyStatus');
+    const screenEl = $('#genyScreen'), idleTxt = $('#genyIdleTxt');
+    let player = null, busy = false;
+    const sleep = ms => new Promise(r => setTimeout(r, ms));
+    const status = (txt, kind) => { statusEl.textContent = txt; statusEl.className = 'geny-status' + (kind ? ' ' + kind : ''); };
+    const token = () => store.get('geny_token'), recipe = () => store.get('geny_recipe');
+
+    async function api(path, opts = {}) {
+      const r = await fetch(GENY + path, {
+        method: opts.method || 'GET',
+        headers: { 'x-api-token': token(), 'Content-Type': 'application/json', 'Accept': 'application/json' },
+        body: opts.body ? JSON.stringify(opts.body) : undefined
+      });
+      if (!r.ok) {
+        let msg = ''; try { const j = await r.json(); msg = j.message || j.detail || j.error || ''; } catch (e) {}
+        throw new Error(r.status === 401 || r.status === 403 ? 'el token no es válido' : `error ${r.status}${msg ? ': ' + msg : ''}`);
+      }
+      return r.status === 204 ? null : r.json().catch(() => null);
+    }
+
+    async function loadRecipes() {
+      if (!token()) return;
+      recipeSel.innerHTML = '<option value="">Cargando recipes…</option>';
+      try {
+        const data = await api('/v3/recipes/?page_size=100');
+        const list = (data && data.results) || [];
+        recipeSel.innerHTML = list.length ? '' : '<option value="">No hay recipes en esta cuenta</option>';
+        list.forEach(rc => { const o = document.createElement('option'); o.value = rc.uuid; o.textContent = rc.name; recipeSel.appendChild(o); });
+        const saved = recipe();
+        if (saved && list.some(rc => rc.uuid === saved)) recipeSel.value = saved;
+        else { const pick = list.find(rc => /puntook/i.test(rc.name)) || list.find(rc => /android 14\.0 - genymotion phone/i.test(rc.name)) || list.find(rc => /android 15/i.test(rc.name)); if (pick) recipeSel.value = pick.uuid; }
+      } catch (e) { recipeSel.innerHTML = `<option value="">No se pudieron cargar (${e.message})</option>`; }
+    }
+
+    const openCfg = open => { cfg.hidden = !open; gear.setAttribute('aria-expanded', open); if (open) { tokenIn.value = token(); loadRecipes(); } };
+    gear.onclick = () => openCfg(cfg.hidden);
+    // la configuración del token queda oculta durante la presentación; aparece solo si falta el token,
+    // o con Ctrl + Shift + G para cambiarlo
+    const syncGear = () => { gear.hidden = !!(token() && recipe()) && cfg.hidden; };
+    syncGear();
+    addEventListener('keydown', e => {
+      if (e.ctrlKey && e.shiftKey && (e.key === 'G' || e.key === 'g')) { e.preventDefault(); gear.hidden = false; openCfg(cfg.hidden); syncGear(); }
+    });
+    tokenIn.addEventListener('change', () => { store.set('geny_token', tokenIn.value.trim()); loadRecipes(); });
+    cfg.addEventListener('submit', e => {
+      e.preventDefault();
+      store.set('geny_token', tokenIn.value.trim());
+      if (recipeSel.value) store.set('geny_recipe', recipeSel.value);
+      openCfg(false); syncGear(); status(token() && recipe() ? 'Listo: tocá “Encender teléfono” unos minutos antes de mostrarlo.' : 'Falta el token o la recipe.', token() && recipe() ? '' : 'err');
+    });
+    $('#genyForget').onclick = () => { store.del('geny_token'); store.del('geny_recipe'); tokenIn.value = ''; recipeSel.innerHTML = '<option value="">Cargá el token para ver tus recipes</option>'; gear.hidden = false; status('Token borrado de este navegador.'); };
+
+    function loadPlayer() {
+      if (window.genyDeviceWebPlayer) return Promise.resolve();
+      return new Promise((ok, fail) => {
+        const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = PLAYER + 'css/device-renderer.min.css'; document.head.appendChild(css);
+        const js = document.createElement('script'); js.src = PLAYER + 'js/device-renderer.min.js';
+        js.onload = ok; js.onerror = () => fail(new Error('no se pudo cargar el reproductor de Genymotion'));
+        document.head.appendChild(js);
+      });
+    }
+
+    const setBusy = b => { busy = b; startBtn.disabled = b; };
+    const showStop = on => { stopBtn.hidden = !on; };
+
+    async function start() {
+      if (busy) return;
+      if (!token() || !recipe()) { gear.hidden = false; openCfg(true); status('Primero cargá el token de Genymotion y elegí la recipe.', 'err'); return; }
+      setBusy(true); genyPhone.classList.add('booting'); idleTxt.textContent = 'Encendiendo…';
+      try {
+        let inst = null;
+        const saved = store.get('geny_instance');
+        if (saved) {   // si ya hay un teléfono encendido, lo reutiliza (no paga dos)
+          try { inst = await api('/v1/instances/' + saved); } catch (e) { inst = null; }
+          if (inst && !['ONLINE', 'BOOTING', 'CREATING', 'STARTING'].includes(inst.state)) inst = null;
+        }
+        if (!inst) {
+          status('Pidiendo un teléfono a Genymotion…');
+          inst = await api(`/v1/recipes/${recipe()}/start-disposable`, { method: 'POST', body: { instance_name: 'webinar-puntook', rename_on_conflict: true } });
+          store.set('geny_instance', inst.uuid);
+        }
+        showStop(true);
+        const t0 = Date.now();
+        while (inst.state !== 'ONLINE') {
+          if (['ERROR', 'DELETED', 'DELETING', 'STOPPING', 'EXPIRED', 'RECYCLED'].includes(inst.state)) throw new Error('el teléfono quedó en estado ' + inst.state);
+          if (Date.now() - t0 > 6 * 60e3) throw new Error('tardó más de 6 minutos en encender');
+          status(`Encendiendo el teléfono… ${Math.round((Date.now() - t0) / 1000)} s (suele tardar 1 o 2 minutos)`);
+          await sleep(3000);
+          inst = await api('/v1/instances/' + inst.uuid);
+        }
+        status('Conectando la pantalla…');
+        const tk = await api('/v1/instances/access-token', { method: 'POST', body: { instance_uuid: inst.uuid } });
+        await loadPlayer();
+        connect(inst, tk.access_token);
+      } catch (e) {
+        genyPhone.classList.remove('booting'); idleTxt.textContent = 'Teléfono apagado';
+        status('No se pudo encender: ' + e.message + '.', 'err');
+      } finally { setBusy(false); }
+    }
+
+    function connect(inst, accessToken) {
+      const { DeviceRendererFactory } = window.genyDeviceWebPlayer;
+      screenEl.innerHTML = '';
+      player = new DeviceRendererFactory().setupRenderer(screenEl, inst.webrtc_url, {
+        token: accessToken,
+        navbar: true, keyboard: true, mouse: true,
+        fileUpload: !!inst.file_upload_url, fileUploadUrl: inst.file_upload_url,   // arrastrá el APK al teléfono para instalarlo
+        // camera debe quedar activo: en el reproductor 4.2.1 crea el "mediaManager", que se usa en cada toque;
+        // sin él, presionar la pantalla da error y solo llega el "soltar" (no se puede navegar). La barra igual está oculta.
+        camera: true,
+        battery: false, biometrics: false, clipboard: false, capture: false, diskIO: false,
+        gappsInstall: false, fullscreen: false, gamepad: false, gps: false, identifiers: false, keyboardMapping: false,
+        network: false, phone: false, power: false, rotation: false, streamResolution: false, streamBitrate: false,
+        volume: false, wifi: false, showPhoneBorder: false
+      });
+      genyPhone.classList.remove('booting'); genyPhone.classList.add('live');
+      showStop(true); startBtn.hidden = true; shieldBtn.hidden = false;
+      autoInstall(inst);
+    }
+
+    /* escudo de privacidad: desenfoca la pantalla del teléfono para escribir la contraseña sin que se lea.
+       Los toques y el teclado siguen llegando a la app. Botón del ojo o Ctrl + Shift + H. */
+    const shieldBtn = $('#genyShield');
+    const setShield = on => {
+      genyPhone.classList.toggle('shielded', on); shieldBtn.setAttribute('aria-pressed', on);
+      if (player) status(on ? 'Pantalla oculta: escribí la contraseña tranquilo. Volvé a tocar el ojo (o Ctrl + Shift + H) para mostrarla.' : 'En vivo: usá el mouse como si fuera tu dedo.', 'ok');
+    };
+    shieldBtn.onclick = () => setShield(!genyPhone.classList.contains('shielded'));
+    addEventListener('keydown', e => {
+      if (player && e.ctrlKey && e.shiftKey && (e.key === 'H' || e.key === 'h')) { e.preventDefault(); e.stopPropagation(); setShield(!genyPhone.classList.contains('shielded')); }
+    }, true);
+
+    /* Cada vez que se conecta, PuntoOK se (re)instala: al terminar, Android la abre sola, así el teléfono
+       siempre arranca dentro de la app. El APK está en la carpeta apk/ de tu equipo (excluida del repo).
+       Mientras tanto el teléfono muestra "Abriendo PuntoOK…" en vez de Android. */
+    // toques simulados sobre la pantalla del teléfono (el reproductor los manda a Android como si fuera el dedo)
+    async function unlock() {
+      const v = $('video', screenEl); if (!v) return;
+      const r = v.getBoundingClientRect(), x = r.left + r.width / 2;
+      const ev = (type, y, buttons) => v.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0, buttons, view: window }));
+      const tap = y => { ev('mousedown', y, 1); ev('mouseup', y, 0); };
+      tap(r.top + r.height * 0.5); await sleep(900);          // despierta la pantalla
+      const y0 = r.top + r.height * 0.85, y1 = r.top + r.height * 0.25;
+      ev('mousedown', y0, 1);
+      for (let i = 1; i <= 14; i++) { await sleep(25); ev('mousemove', y0 + (y1 - y0) * i / 14, 1); }
+      ev('mouseup', y1, 0);                                  // desliza hacia arriba para desbloquear
+      await sleep(1200);
+    }
+
+    async function autoInstall(inst) {
+      if (!inst.file_upload_url) { status('En vivo: usá el mouse como si fuera tu dedo.', 'ok'); return; }
+      genyPhone.classList.add('installing'); idleTxt.textContent = 'Abriendo PuntoOK…';
+      status('Abriendo PuntoOK en el teléfono… (puede tardar unos segundos)');
+      try {
+        const r = await fetch('apk/PuntoOK.apk', { cache: 'no-store' });
+        if (!r.ok) throw new Error('no se encontró el APK en la carpeta apk/');
+        const file = new File([await r.blob()], 'PuntoOK.apk', { type: 'application/vnd.android.package-archive' });
+        let input = null, upBtn = null;
+        for (let i = 0; i < 40 && !(input && upBtn); i++) {
+          input = $('.gm-uploader-plugin input[type="file"]', screenEl); upBtn = $('.gm-uploader-button', screenEl);
+          if (!(input && upBtn)) await sleep(250);
+        }
+        if (!input || !upBtn) throw new Error('el teléfono no acepta archivos');
+        // espera a que la pantalla del teléfono esté conectada: antes de eso el reproductor ignora la subida
+        for (let i = 0; i < 60; i++) { const v = $('video', screenEl); if (v && v.readyState >= 2) break; await sleep(500); }
+        await sleep(1500);
+        // si el teléfono se bloqueó por inactividad, lo despierta y desliza hacia arriba para desbloquearlo
+        await unlock();
+        // el reproductor solo sube con su cuadro abierto: se abre por detrás (está oculto con CSS)
+        upBtn.click(); await sleep(400);
+        const dt = new DataTransfer(); dt.items.add(file);
+        input.files = dt.files; input.dispatchEvent(new Event('change', { bubbles: true }));
+        const modal = $('.gm-uploader-plugin', screenEl), t0 = Date.now();
+        while (true) {
+          // el reproductor muestra el resultado quitando la clase "hidden" de estas secciones
+          const ok = modal && modal.querySelector('.gm-upload-success'), bad = modal && modal.querySelector('.gm-upload-error');
+          if (ok && !ok.classList.contains('hidden')) break;
+          if (bad && !bad.classList.contains('hidden')) throw new Error('Genymotion no pudo instalarla');
+          if (Date.now() - t0 > 3 * 60e3) throw new Error('tardó demasiado');
+          await sleep(500);
+        }
+        const close = $('.gm-uploader-plugin .gm-modal-close-btn', screenEl); if (close) close.click();
+        await sleep(7000);   // al terminar de instalarse, Android abre la app sola (y se va el aviso "Updated by your admin")
+        status('En vivo: usá el mouse como si fuera tu dedo.', 'ok');
+      } catch (e) {
+        status('No se pudo abrir PuntoOK automáticamente: ' + e.message + '.', 'err');
+      } finally {
+        genyPhone.classList.remove('installing'); idleTxt.textContent = 'Teléfono apagado';
+      }
+    }
+
+    async function stop() {
+      try { player && player.disconnect(); } catch (e) {}
+      player = null; screenEl.innerHTML = ''; genyCapture = false;
+      genyPhone.classList.remove('live', 'booting', 'installing', 'shielded'); idleTxt.textContent = 'Teléfono apagado'; startBtn.hidden = false; shieldBtn.hidden = true;
+      const id = store.get('geny_instance');
+      if (!id) { showStop(false); status('El teléfono está apagado.'); return; }
+      status('Apagando el teléfono…'); stopBtn.disabled = true;
+      try {
+        await api(`/v1/instances/${id}/stop-disposable`, { method: 'POST' });
+        store.del('geny_instance'); showStop(false);
+        status('Teléfono apagado: ya no se cobra.');
+      } catch (e) {
+        status('No se pudo apagar (' + e.message + '). Apagalo desde cloud.geny.io para no seguir pagando.', 'err');
+      } finally { stopBtn.disabled = false; }
+    }
+
+    startBtn.onclick = start;
+    stopBtn.onclick = stop;
+    // mientras tocás el teléfono, las flechas y la barra espaciadora van a la app y no cambian de slide
+    // el teclado va a la app solo mientras el mouse está sobre el teléfono; al salir, las flechas vuelven a cambiar de slide
+    genyPhone.addEventListener('pointerenter', () => { body.classList.add('on-phone'); genyCapture = !!player; });
+    genyPhone.addEventListener('pointerleave', () => {
+      body.classList.remove('on-phone'); genyCapture = false;
+      if (document.activeElement && genyPhone.contains(document.activeElement)) document.activeElement.blur();
+    });
+    addEventListener('beforeunload', () => { try { player && player.disconnect(); } catch (e) {} });
+
+    // al abrir la página: si quedó un teléfono encendido, avisa para no olvidarse de apagarlo
+    if (token() && store.get('geny_instance')) {
+      api('/v1/instances/' + store.get('geny_instance')).then(inst => {
+        if (inst && ['ONLINE', 'BOOTING', 'CREATING', 'STARTING'].includes(inst.state)) { showStop(true); status('Hay un teléfono encendido: tocá “Encender teléfono” para verlo o “Apagar” para no seguir pagando.'); }
+        else store.del('geny_instance');
+      }).catch(() => {});
+    }
   }
 
   /* marcador: los trazos se desvanecen solos después de unos segundos */
