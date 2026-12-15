@@ -350,10 +350,18 @@
         const saved = recipe();
         if (saved && list.some(rc => rc.uuid === saved)) recipeSel.value = saved;
         else { const pick = list.find(rc => /puntook/i.test(rc.name)) || list.find(rc => /android 14\.0 - genymotion phone/i.test(rc.name)) || list.find(rc => /android 15/i.test(rc.name)); if (pick) recipeSel.value = pick.uuid; }
-      } catch (e) { recipeSel.innerHTML = `<option value="">No se pudieron cargar (${e.message})</option>`; }
+        return recipeSel.value || '';
+      } catch (e) { recipeSel.innerHTML = `<option value="">No se pudieron cargar (${e.message})</option>`; throw e; }
     }
 
-    const openCfg = open => { cfg.hidden = !open; gear.setAttribute('aria-expanded', open); if (open) { tokenIn.value = token(); loadRecipes(); } };
+    let pendingStart = false;   // true cuando el panel se abrió desde "Encender" (primera vez)
+    const saveBtn = $('#genySave');
+    const openCfg = (open, simple) => {
+      cfg.hidden = !open; gear.setAttribute('aria-expanded', open);
+      cfg.classList.toggle('simple', !!simple); saveBtn.textContent = simple ? 'Guardar y encender' : 'Guardar';
+      if (!open) pendingStart = false;
+      if (open) { tokenIn.value = token(); if (!simple) loadRecipes().catch(() => {}); setTimeout(() => tokenIn.focus(), 50); }
+    };
     gear.onclick = () => openCfg(cfg.hidden);
     // la configuración del token queda oculta durante la presentación; aparece solo si falta el token,
     // o con Ctrl + Shift + G para cambiarlo
@@ -362,12 +370,27 @@
     addEventListener('keydown', e => {
       if (e.ctrlKey && e.shiftKey && (e.key === 'G' || e.key === 'g')) { e.preventDefault(); gear.hidden = false; openCfg(cfg.hidden); syncGear(); }
     });
-    tokenIn.addEventListener('change', () => { store.set('geny_token', tokenIn.value.trim()); loadRecipes(); });
-    cfg.addEventListener('submit', e => {
+    tokenIn.addEventListener('change', () => { store.set('geny_token', tokenIn.value.trim()); if (!cfg.classList.contains('simple')) loadRecipes().catch(() => {}); });
+    // guardar: valida el token, elige la recipe sola si no hay una y, si venía de "Encender", enciende directo
+    cfg.addEventListener('submit', async e => {
       e.preventDefault();
-      store.set('geny_token', tokenIn.value.trim());
-      if (recipeSel.value) store.set('geny_recipe', recipeSel.value);
-      openCfg(false); syncGear(); status(token() && recipe() ? 'Listo: tocá “Encender teléfono” unos minutos antes de mostrarlo.' : 'Falta el token o la recipe.', token() && recipe() ? '' : 'err');
+      const tk = tokenIn.value.trim();
+      if (!tk) { status('Pegá el token de Genymotion.', 'err'); tokenIn.focus(); return; }
+      store.set('geny_token', tk);
+      saveBtn.disabled = true; status('Verificando el token…');
+      try {
+        const chosen = (!cfg.classList.contains('simple') && recipeSel.value) || await loadRecipes();
+        if (!chosen) throw new Error('no se encontró un teléfono Android para usar');
+        store.set('geny_recipe', chosen);
+      } catch (err) {
+        store.del('geny_token');   // un token que no funciona no se guarda: se vuelve a pedir
+        status('No se pudo usar ese token: ' + err.message + '. Revisá que esté completo.', 'err');
+        return;
+      } finally { saveBtn.disabled = false; }
+      const go = pendingStart;
+      openCfg(false); syncGear();
+      status('Listo: el token quedó guardado en este navegador.');
+      if (go) start();
     });
     $('#genyForget').onclick = () => { store.del('geny_token'); store.del('geny_recipe'); tokenIn.value = ''; recipeSel.innerHTML = '<option value="">Cargá el token para ver tus recipes</option>'; gear.hidden = false; status('Token borrado de este navegador.'); };
 
@@ -386,7 +409,13 @@
 
     async function start() {
       if (busy) return;
-      if (!token() || !recipe()) { gear.hidden = false; openCfg(true); status('Primero cargá el token de Genymotion y elegí la recipe.', 'err'); return; }
+      if (!token()) {   // primera vez en este navegador: pide solo el token y después enciende directo
+        openCfg(true, true); pendingStart = true;
+        status('Pegá el token de Genymotion que te pasaron. Se guarda en este navegador y no se vuelve a pedir.');
+        return;
+      }
+      if (!recipe()) { try { const r = await loadRecipes(); if (r) store.set('geny_recipe', r); } catch (e) {} }
+      if (!recipe()) { gear.hidden = false; openCfg(true); status('Elegí el teléfono (recipe) y tocá Guardar.', 'err'); return; }
       setBusy(true); genyPhone.classList.add('booting'); idleTxt.textContent = 'Encendiendo…';
       try {
         let inst = null;

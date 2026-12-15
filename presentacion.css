@@ -749,3 +749,6 @@ body.on-phone .cursor-glow{opacity:0!important}
 .geny-shield svg{width:40px;height:40px;fill:none;stroke:#fff;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .geny-shield b{font-size:15px;font-weight:600}
 .geny-phone.shielded .geny-shield{opacity:1}
+/* primera vez: solo se pide el token (la recipe se elige sola) */
+.geny-cfg.simple .geny-recipe,.geny-cfg.simple .geny-forget{display:none}
+.geny-btn[disabled]{opacity:.6;cursor:progress}

@@ -7,7 +7,7 @@
 <link rel="icon" href="images/punto-ok-logo.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="presentacion.css?v=13">
+<link rel="stylesheet" href="presentacion.css?v=14">
 </head>
 <body class="pinned">
 <p class="sr-only" id="status" aria-live="polite"></p>
@@ -328,13 +328,13 @@
     <label>Token de la API
      <input type="password" id="genyToken" placeholder="Pegá el token de cloud.geny.io" spellcheck="false">
     </label>
-    <label>Recipe
+    <label class="geny-recipe">Recipe
      <select id="genyRecipe"><option value="">Cargá el token para ver tus recipes</option></select>
     </label>
-    <p class="geny-note">Se guarda solo en este navegador, nunca en el repo. Cada minuto encendido cuesta US$0,06: apagalo al terminar.</p>
+    <p class="geny-note">Se guarda solo en este navegador, nunca en el repo, y no se vuelve a pedir. Cada minuto encendido cuesta US$0,06: apagalo al terminar.</p>
     <div class="geny-cfg-act">
-     <button type="submit" class="geny-btn sm">Guardar</button>
-     <button type="button" class="geny-ghost sm" id="genyForget">Borrar token</button>
+     <button type="submit" class="geny-btn sm" id="genySave">Guardar</button>
+     <button type="button" class="geny-ghost sm geny-forget" id="genyForget">Borrar token</button>
     </div>
    </form>
   </div>
@@ -675,6 +675,6 @@
  <div class="ov-grid" id="ovGrid"></div>
 </div>
 
-<script src="presentacion.js?v=25"></script>
+<script src="presentacion.js?v=27"></script>
 </body>
 </html>

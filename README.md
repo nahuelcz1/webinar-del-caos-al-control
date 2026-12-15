@@ -13,13 +13,13 @@ Publicada en https://nahuelcz1.github.io/webinar-del-caos-al-control/
 El slide 16 muestra un teléfono Android real (Genymotion) con PuntoOK abierta.
 Necesitás el **token de Genymotion** que te pasa el equipo (no está en el repo).
 
-**Una sola vez, en tu Chrome:**
+**La primera vez, en tu Chrome:**
 
 1. Abrí el link de la presentación y andá al slide 16.
-2. Tocá **Encender teléfono**: como todavía no tenés token, se abre el panel de conexión.
-   (También se abre con **Ctrl + Shift + G**.)
-3. Pegá el token, esperá a que aparezcan las recipes, dejá elegida
-   **Android 14.0 - Genymotion Phone** y tocá **Guardar**.
+2. Tocá **Encender teléfono**: te pide solo el **token**. Pegalo y tocá
+   **Guardar y encender**. El teléfono se enciende solo y el token queda guardado
+   en tu navegador: no se vuelve a pedir (salvo que uses una ventana de incógnito
+   o borres los datos del sitio).
 
 **El día del webinar:**
 
