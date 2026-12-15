@@ -1,7 +1,8 @@
 (() => {
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
-  document.documentElement.classList.add('js');
+  const root = document.documentElement;
+  root.classList.add('js');
   const body = document.body;
   const deck = $('#deck'), slides = $$('.slide'), N = slides.length;
   const reduce = false; // las animaciones se muestran siempre, aunque Windows tenga desactivados los efectos de animación
@@ -56,11 +57,30 @@
   slides.forEach((s, i) => {
     const b = document.createElement('button');
     b.setAttribute('aria-label', `Ir a la diapositiva ${i + 1}: ${s.dataset.title}`);
-    b.title = `${i + 1}. ${s.dataset.title}`;
     b.onclick = () => go(i);
     dots.appendChild(b);
   });
   const dotBtns = $$('button', dots);
+
+  /* al pasar por un punto aparece el título de ese slide */
+  const dotTip = document.createElement('div');
+  dotTip.className = 'dot-tip'; dotTip.setAttribute('aria-hidden', 'true'); document.body.appendChild(dotTip);
+  const showTip = (b, i) => {
+    dotTip.innerHTML = `<b>${i + 1}</b>`; dotTip.append(' ' + slides[i].dataset.title);
+    const r = b.getBoundingClientRect();
+    dotTip.style.left = (r.left + r.width / 2) + 'px'; dotTip.style.top = (r.top - 12) + 'px';
+    dotTip.classList.add('on');
+  };
+  dotBtns.forEach((b, i) => {
+    b.addEventListener('pointerenter', () => showTip(b, i)); b.addEventListener('focus', () => showTip(b, i));
+    b.addEventListener('pointerleave', () => dotTip.classList.remove('on')); b.addEventListener('blur', () => dotTip.classList.remove('on'));
+  });
+
+  /* pasar el mouse por una cifra la vuelve a contar */
+  $$('.stat-card, .case-nums > div').forEach(c => {
+    let last = 0;
+    c.addEventListener('pointerenter', () => { const now = Date.now(); if (now - last > 2500) { last = now; count(c); } });
+  });
 
   /* vista general */
   const ov = $('#overview'), ovGrid = $('#ovGrid');
@@ -322,6 +342,9 @@
     addEventListener('pointermove', e => {
       if (e.pointerType !== 'mouse') return;
       tx = e.clientX; ty = e.clientY; glow.classList.add('on'); if (!gRaf) gRaf = requestAnimationFrame(glowLoop);
+      // parallax suave: las imágenes se corren unos píxeles según dónde está el mouse
+      root.style.setProperty('--px', ((e.clientX / innerWidth) - .5).toFixed(3));
+      root.style.setProperty('--py', ((e.clientY / innerHeight) - .5).toFixed(3));
       const card = e.target.closest && e.target.closest('.card');
       if (card) { const r = card.getBoundingClientRect(); card.style.setProperty('--mx', (e.clientX - r.left) + 'px'); card.style.setProperty('--my', (e.clientY - r.top) + 'px'); }
     }, { passive: true });

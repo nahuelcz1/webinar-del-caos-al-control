@@ -384,7 +384,7 @@ body.is-dark .tb-btn:hover{background:rgba(255,255,255,.1)}
 
 /* ---------- entradas animadas ---------- */
 .js [data-a]{opacity:0;transform:translateY(22px)}
-.js .is-active [data-a]{opacity:1;transform:none;transition:opacity .7s var(--ease),transform .8s var(--ease);transition-delay:var(--d,0ms)}
+.js .is-active [data-a]{opacity:1;transform:none;transition:opacity .7s var(--ease),transform .8s var(--ease),translate .4s var(--ease),box-shadow .35s var(--ease);transition-delay:var(--d,0ms),var(--d,0ms),0s,0s}
 
 /* ---------- controles flotantes ---------- */
 .ctl{transition:opacity .4s,transform .4s var(--ease)}
@@ -596,3 +596,65 @@ body.is-dark .cursor-glow{mix-blend-mode:screen;background:radial-gradient(circl
 .play-ic::after{content:"";position:absolute;inset:0;border-radius:inherit;border:2px solid rgba(255,255,255,.7);opacity:0}
 .is-active .play-ic::after{animation:playRing 2s ease-out 1.4s infinite}
 @keyframes playRing{0%{opacity:.8;transform:scale(1)}100%{opacity:0;transform:scale(1.5)}}
+
+/* =========================================================
+   REACCIONES SUAVES AL MOUSE (todas las páginas)
+   ========================================================= */
+/* tarjetas: se elevan apenas (funciona también en las que tienen animación de entrada) */
+.card{transition:transform .35s var(--ease),box-shadow .35s var(--ease),translate .4s var(--ease)}
+.card:not(.isl):not(.score-card):hover{translate:0 -4px;box-shadow:0 2px 8px rgba(0,0,0,.05),0 26px 60px rgba(0,0,0,.09)}
+.dash .card:hover{translate:none}
+
+/* imágenes con un parallax leve según la posición del mouse */
+.is-active .art,.is-active .hero-art{translate:calc(var(--px,0) * -14px) calc(var(--py,0) * -10px);transition:translate .8s cubic-bezier(.2,.7,.2,1)}
+
+/* listas con tilde o cruz */
+.chk li,.xs li,.xl-list li{transition:translate .3s var(--ease)}
+.chk li::before,.xs li::before,.xl-list li::before{transition:scale .3s var(--ease)}
+.chk li:hover,.xs li:hover,.xl-list li:hover{translate:4px 0}
+.chk li:hover::before,.xs li:hover::before,.xl-list li:hover::before{scale:1.18}
+
+/* etiquetas */
+.chip{transition:translate .25s var(--ease),background .25s,color .25s}
+.chip:hover{translate:0 -2px;background:#e8f2fd;color:var(--blue)}
+.dark .chip:hover{background:rgba(41,151,255,.2);color:#fff}
+
+/* números de paso y letras */
+.num{transition:rotate .4s var(--ease),scale .4s var(--ease)}
+.card:hover .num,.steps li:hover .num{rotate:-8deg;scale:1.08}
+.orden-list li{transition:background .3s,padding .3s var(--ease);border-radius:10px}
+.orden-list li:hover{background:rgba(0,113,227,.05);padding-left:10px}
+.orden-list li b{transition:scale .3s var(--ease)}
+.orden-list li:hover b{scale:1.2}
+.diag .q > b,.letter b{transition:scale .3s var(--ease),transform .5s var(--ease)}
+.diag .q:hover > b{scale:1.2}
+
+/* imágenes dentro de tarjetas */
+.pic-img img,.feat img,.role-ic img,.case-id img,.sc-head img{transition:scale .5s var(--ease)}
+.pic:hover .pic-img img,.feat:hover img,.case-id:hover img,.story-card:hover .sc-head img{scale:1.06}
+
+/* línea de tiempo y pasos */
+.timeline .dot{transition:scale .35s var(--ease),box-shadow .35s}
+.timeline li:hover .dot{scale:1.12;box-shadow:0 0 0 8px #fff,0 0 0 12px rgba(41,151,255,.18)}
+.steps li{transition:translate .3s var(--ease)}
+.steps li:hover{translate:4px 0}
+
+/* cadena del slide 7: solo cuando pasás el mouse */
+.chain li{transition:border-color .3s,box-shadow .3s,translate .3s var(--ease)}
+.chain li:hover{border-color:var(--cyan);box-shadow:0 0 18px rgba(0,223,234,.3);translate:0 -2px}
+
+/* islas del slide 10 */
+.isl{transition:transform .5s var(--ease),box-shadow .35s}
+
+/* QR */
+.qr img{transition:scale .4s var(--ease)}
+.qr:hover img{scale:1.04}
+
+/* tooltip de los puntos de navegación */
+.dot-tip{position:fixed;z-index:40;transform:translate(-50%,-100%) translateY(6px);max-width:340px;padding:8px 12px;border-radius:12px;
+  background:rgba(20,22,28,.92);color:#fff;font-size:13px;line-height:1.35;pointer-events:none;opacity:0;transition:opacity .2s,transform .25s var(--ease);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dot-tip b{color:var(--cyan);margin-right:4px;font-variant-numeric:tabular-nums}
+.dot-tip.on{opacity:1;transform:translate(-50%,-100%)}
+.dots button{transition:width .4s var(--ease),background .3s,scale .2s}
+.dots button:hover{scale:1.35}
