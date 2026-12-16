@@ -348,8 +348,11 @@
         recipeSel.innerHTML = list.length ? '' : '<option value="">No hay recipes en esta cuenta</option>';
         list.forEach(rc => { const o = document.createElement('option'); o.value = rc.uuid; o.textContent = rc.name; recipeSel.appendChild(o); });
         const saved = recipe();
-        if (saved && list.some(rc => rc.uuid === saved)) recipeSel.value = saved;
-        else { const pick = list.find(rc => /puntook/i.test(rc.name)) || list.find(rc => /android 14\.0 - genymotion phone/i.test(rc.name)) || list.find(rc => /android 15/i.test(rc.name)); if (pick) recipeSel.value = pick.uuid; }
+        // la recipe "PuntoOK webinar" (Android 14 con GApps y la app) siempre tiene prioridad
+        const own = list.find(rc => /puntook/i.test(rc.name));
+        if (own) recipeSel.value = own.uuid;
+        else if (saved && list.some(rc => rc.uuid === saved)) recipeSel.value = saved;
+        else { const pick = list.find(rc => /android 14\.0 - genymotion phone/i.test(rc.name)) || list.find(rc => /android 15/i.test(rc.name)); if (pick) recipeSel.value = pick.uuid; }
         return recipeSel.value || '';
       } catch (e) { recipeSel.innerHTML = `<option value="">No se pudieron cargar (${e.message})</option>`; throw e; }
     }
@@ -414,7 +417,8 @@
         status('Pegá el token de Genymotion que te pasaron. Se guarda en este navegador y no se vuelve a pedir.');
         return;
       }
-      if (!recipe()) { try { const r = await loadRecipes(); if (r) store.set('geny_recipe', r); } catch (e) {} }
+      // revisa las recipes en cada encendido: así toma "PuntoOK webinar" apenas existe, también en el navegador del presentador
+      try { const r = await loadRecipes(); if (r) store.set('geny_recipe', r); } catch (e) {}
       if (!recipe()) { gear.hidden = false; openCfg(true); status('Elegí el teléfono (recipe) y tocá Guardar.', 'err'); return; }
       setBusy(true); genyPhone.classList.add('booting'); idleTxt.textContent = 'Encendiendo…';
       try {
@@ -464,9 +468,30 @@
         volume: false, wifi: false, showPhoneBorder: false
       });
       genyPhone.classList.remove('booting'); genyPhone.classList.add('live');
-      showStop(true); startBtn.hidden = true; shieldBtn.hidden = false;
+      showStop(true); startBtn.hidden = true; shieldBtn.hidden = false; camBtn.hidden = false;
+      setLocation();
       autoInstall(inst);
     }
+
+    /* ubicación: el teléfono queda en Asunción (como el widget GPS de Genymotion), para que la app pueda marcar */
+    const GPS = { latitude: -25.2637, longitude: -57.5759, altitude: 60, accuracy: 5 };
+    async function setLocation() {
+      for (let i = 0; i < 60; i++) { const v = $('video', screenEl); if (v && v.readyState >= 2) break; await sleep(500); }
+      try {
+        player.sendData({ channel: 'gps', messages: Object.entries(GPS).map(([k, v]) => `set ${k} ${v}`).concat('enable') });
+      } catch (e) {}
+    }
+
+    /* cámara: usa la webcam de la computadora como cámara del teléfono (reconocimiento facial, fotos) */
+    const camBtn = $('#genyCam');
+    camBtn.onclick = () => {
+      const b = $('.gm-camera-button', screenEl);
+      if (!b) { status('Este teléfono no permite usar la cámara.', 'err'); return; }
+      const on = camBtn.getAttribute('aria-pressed') !== 'true';
+      setTimeout(() => b.click(), 0);   // después de este clic (si no, el reproductor lo toma como "clic afuera")
+      camBtn.setAttribute('aria-pressed', on);
+      status(on ? 'Cámara activada: el teléfono usa tu webcam. Si Chrome pregunta, tocá Permitir.' : 'Cámara desactivada.', 'ok');
+    };
 
     /* escudo de privacidad: desenfoca la pantalla del teléfono para escribir la contraseña sin que se lea.
        Los toques y el teclado siguen llegando a la app. Botón del ojo o Ctrl + Shift + H. */
@@ -499,6 +524,10 @@
 
     async function autoInstall(inst) {
       if (!inst.file_upload_url) { status('En vivo: usá el mouse como si fuera tu dedo.', 'ok'); return; }
+      // mismo teléfono y la app ya instalada (por ejemplo, después de recargar la página):
+      // solo se reconecta, sin reinstalar ni tocar la pantalla, así la sesión de PuntoOK sigue abierta
+      const key = 'geny_app_' + inst.uuid;
+      if (store.get(key)) { status('Reconectado: PuntoOK sigue como la dejaste. Si la pantalla está negra, hacé un clic encima.', 'ok'); return; }
       genyPhone.classList.add('installing'); idleTxt.textContent = 'Abriendo PuntoOK…';
       status('Abriendo PuntoOK en el teléfono… (puede tardar unos segundos)');
       try {
@@ -530,6 +559,7 @@
           await sleep(500);
         }
         const close = $('.gm-uploader-plugin .gm-modal-close-btn', screenEl); if (close) close.click();
+        store.set(key, '1');
         await sleep(7000);   // al terminar de instalarse, Android abre la app sola (y se va el aviso "Updated by your admin")
         status('En vivo: usá el mouse como si fuera tu dedo.', 'ok');
       } catch (e) {
@@ -542,13 +572,13 @@
     async function stop() {
       try { player && player.disconnect(); } catch (e) {}
       player = null; screenEl.innerHTML = ''; genyCapture = false;
-      genyPhone.classList.remove('live', 'booting', 'installing', 'shielded'); idleTxt.textContent = 'Teléfono apagado'; startBtn.hidden = false; shieldBtn.hidden = true;
+      genyPhone.classList.remove('live', 'booting', 'installing', 'shielded'); idleTxt.textContent = 'Teléfono apagado'; startBtn.hidden = false; shieldBtn.hidden = true; camBtn.hidden = true; camBtn.setAttribute('aria-pressed', 'false');
       const id = store.get('geny_instance');
       if (!id) { showStop(false); status('El teléfono está apagado.'); return; }
       status('Apagando el teléfono…'); stopBtn.disabled = true;
       try {
         await api(`/v1/instances/${id}/stop-disposable`, { method: 'POST' });
-        store.del('geny_instance'); showStop(false);
+        store.del('geny_instance'); store.del('geny_app_' + id); showStop(false);
         status('Teléfono apagado: ya no se cobra.');
       } catch (e) {
         status('No se pudo apagar (' + e.message + '). Apagalo desde cloud.geny.io para no seguir pagando.', 'err');
