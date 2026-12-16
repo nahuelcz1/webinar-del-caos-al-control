@@ -509,12 +509,12 @@
        siempre arranca dentro de la app. El APK está en la carpeta apk/ de tu equipo (excluida del repo).
        Mientras tanto el teléfono muestra "Abriendo PuntoOK…" en vez de Android. */
     // toques simulados sobre la pantalla del teléfono (el reproductor los manda a Android como si fuera el dedo)
-    async function unlock() {
+    async function unlock(withTap = true) {
       const v = $('video', screenEl); if (!v) return;
       const r = v.getBoundingClientRect(), x = r.left + r.width / 2;
       const ev = (type, y, buttons) => v.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0, buttons, view: window }));
       const tap = y => { ev('mousedown', y, 1); ev('mouseup', y, 0); };
-      tap(r.top + r.height * 0.5); await sleep(900);          // despierta la pantalla
+      if (withTap) { tap(r.top + r.height * 0.5); await sleep(900); }   // despierta la pantalla
       const y0 = r.top + r.height * 0.85, y1 = r.top + r.height * 0.25;
       ev('mousedown', y0, 1);
       for (let i = 1; i <= 14; i++) { await sleep(25); ev('mousemove', y0 + (y1 - y0) * i / 14, 1); }
@@ -561,7 +561,10 @@
         }
         const close = $('.gm-uploader-plugin .gm-modal-close-btn', screenEl); if (close) close.click();
         store.set(key, '1');
-        await sleep(7000);   // al terminar de instalarse, Android abre la app sola (y se va el aviso "Updated by your admin")
+        // al terminar de instalarse, Android abre la app sola; el aviso "Updated by your admin" puede volver a mostrar
+        // la pantalla de bloqueo: se desliza para quitarla (sin tocar, para no apretar nada dentro de la app)
+        await sleep(2500); await unlock(false);
+        await sleep(4500);
         status('En vivo: usá el mouse como si fuera tu dedo.', 'ok');
       } catch (e) {
         status('No se pudo abrir PuntoOK automáticamente: ' + e.message + '.', 'err');
