@@ -468,7 +468,7 @@
         volume: false, wifi: false, showPhoneBorder: false
       });
       genyPhone.classList.remove('booting'); genyPhone.classList.add('live');
-      showStop(true); startBtn.hidden = true; shieldBtn.hidden = false; camBtn.hidden = false;
+      showStop(true); startBtn.hidden = true; shieldBtn.hidden = false;
       setLocation();
       autoInstall(inst);
     }
@@ -481,17 +481,6 @@
         player.sendData({ channel: 'gps', messages: Object.entries(GPS).map(([k, v]) => `set ${k} ${v}`).concat('enable') });
       } catch (e) {}
     }
-
-    /* cámara: usa la webcam de la computadora como cámara del teléfono (reconocimiento facial, fotos) */
-    const camBtn = $('#genyCam');
-    camBtn.onclick = () => {
-      const b = $('.gm-camera-button', screenEl);
-      if (!b) { status('Este teléfono no permite usar la cámara.', 'err'); return; }
-      const on = camBtn.getAttribute('aria-pressed') !== 'true';
-      setTimeout(() => b.click(), 0);   // después de este clic (si no, el reproductor lo toma como "clic afuera")
-      camBtn.setAttribute('aria-pressed', on);
-      status(on ? 'Cámara activada: el teléfono usa tu webcam. Si Chrome pregunta, tocá Permitir.' : 'Cámara desactivada.', 'ok');
-    };
 
     /* escudo de privacidad: desenfoca la pantalla del teléfono para escribir la contraseña sin que se lea.
        Los toques y el teclado siguen llegando a la app. Botón del ojo o Ctrl + Shift + H. */
@@ -576,7 +565,7 @@
     async function stop() {
       try { player && player.disconnect(); } catch (e) {}
       player = null; screenEl.innerHTML = ''; genyCapture = false;
-      genyPhone.classList.remove('live', 'booting', 'installing', 'shielded'); idleTxt.textContent = 'Teléfono apagado'; startBtn.hidden = false; shieldBtn.hidden = true; camBtn.hidden = true; camBtn.setAttribute('aria-pressed', 'false');
+      genyPhone.classList.remove('live', 'booting', 'installing', 'shielded'); idleTxt.textContent = 'Teléfono apagado'; startBtn.hidden = false; shieldBtn.hidden = true;
       const id = store.get('geny_instance');
       if (!id) { showStop(false); status('El teléfono está apagado.'); return; }
       status('Apagando el teléfono…'); stopBtn.disabled = true;
