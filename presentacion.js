@@ -543,8 +543,9 @@
         // espera a que la pantalla del teléfono esté conectada: antes de eso el reproductor ignora la subida
         for (let i = 0; i < 60; i++) { const v = $('video', screenEl); if (v && v.readyState >= 2) break; await sleep(500); }
         await sleep(1500);
-        // si el teléfono se bloqueó por inactividad, lo despierta y desliza hacia arriba para desbloquearlo
-        await unlock();
+        // si el teléfono está bloqueado (al arrancar o por inactividad), lo despierta y desliza para desbloquearlo.
+        // Se hace dos veces y con espera: recién encendido, la pantalla de bloqueo tarda unos segundos en responder.
+        await sleep(3000); await unlock(); await sleep(1500); await unlock();
         // el reproductor solo sube con su cuadro abierto: se abre por detrás (está oculto con CSS)
         upBtn.click(); await sleep(400);
         const dt = new DataTransfer(); dt.items.add(file);
