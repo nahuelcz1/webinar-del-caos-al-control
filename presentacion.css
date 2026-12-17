@@ -752,3 +752,14 @@ body.on-phone .cursor-glow{opacity:0!important}
 /* primera vez: solo se pide el token (la recipe se elige sola) */
 .geny-cfg.simple .geny-recipe,.geny-cfg.simple .geny-forget{display:none}
 .geny-btn[disabled]{opacity:.6;cursor:progress}
+/* "Mostrar mi celular": la pantalla real del celular (duplicada en la PC) dentro del marco */
+.mirror-btn{display:inline-flex;align-items:center;gap:8px}
+.mirror-btn svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.mirror-btn:hover{border-color:var(--blue);color:var(--blue)}
+.mirror-screen{position:absolute;inset:14px;border-radius:40px;overflow:hidden;background:#000;z-index:6;opacity:0;pointer-events:none;transition:opacity .45s}
+.mirror-screen video{position:absolute;left:0;top:0;max-width:none;max-height:none;object-fit:fill}
+.geny-phone.mirror .mirror-screen{opacity:1}
+.geny-phone.mirror{box-shadow:0 0 0 2px #2a2e36 inset,0 30px 60px -20px rgba(13,27,52,.45),0 0 0 6px rgba(0,113,227,.35)}
+.geny-phone.mirror::before{z-index:7}
+.mirror-cfg label{display:grid;grid-template-columns:88px 1fr;align-items:center;flex-direction:row;gap:10px}
+.mirror-cfg input[type=range]{padding:0;border:0;accent-color:var(--blue);background:none}

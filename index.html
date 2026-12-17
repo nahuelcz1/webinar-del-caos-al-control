@@ -7,7 +7,7 @@
 <link rel="icon" href="images/punto-ok-logo.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="presentacion.css?v=14">
+<link rel="stylesheet" href="presentacion.css?v=15">
 </head>
 <body class="pinned">
 <p class="sr-only" id="status" aria-live="polite"></p>
@@ -317,35 +317,27 @@
     <li><b>Consultar su historial</b> cuando lo necesite.</li>
    </ul>
    <div class="geny-ctl" data-a>
-    <button type="button" class="geny-btn" id="genyStart"><span class="play-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z"/></svg></span>Encender teléfono</button>
-    <button type="button" class="geny-ghost" id="genyStop" hidden>Apagar</button>
-    <button type="button" class="geny-gear geny-eye" id="genyShield" hidden aria-pressed="false" aria-label="Ocultar la pantalla del teléfono mientras escribís la contraseña (Ctrl + Shift + H)" title="Ocultar pantalla (Ctrl + Shift + H)"><svg viewBox="0 0 24 24"><path d="M3 3l18 18M10.6 5.1A10.9 10.9 0 0 1 12 5c5 0 9 4.5 10 7-.4 1-1.2 2.3-2.4 3.5M6.6 6.6C4.6 8 3.3 10 2 12c1 2.5 5 7 10 7 1.7 0 3.3-.5 4.7-1.3M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg></button>
-    <button type="button" class="geny-gear" id="genyGear" hidden aria-label="Configurar Genymotion" aria-expanded="false" aria-controls="genyCfg"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3h0a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8v0a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+    <button type="button" class="geny-btn" id="mirrorStart"><span class="play-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z"/></svg></span>Encender teléfono</button>
+    <button type="button" class="geny-ghost" id="mirrorStop" hidden>Apagar</button>
+    <button type="button" class="geny-gear" id="mirrorAdj" hidden aria-label="Ajustar el recorte de la pantalla del celular" aria-expanded="false" aria-controls="mirrorCfg" title="Ajustar recorte"><svg viewBox="0 0 24 24"><path d="M6 2v14a2 2 0 0 0 2 2h14M2 6h14a2 2 0 0 1 2 2v14"/></svg></button>
    </div>
    <p class="geny-status" id="genyStatus" aria-live="polite">El teléfono está apagado.</p>
-   <form class="geny-cfg card sm" id="genyCfg" hidden autocomplete="off">
-    <p class="k">Conexión con Genymotion</p>
-    <label>Token de la API
-     <input type="password" id="genyToken" placeholder="Pegá el token de cloud.geny.io" spellcheck="false">
-    </label>
-    <label class="geny-recipe">Recipe
-     <select id="genyRecipe"><option value="">Cargá el token para ver tus recipes</option></select>
-    </label>
-    <p class="geny-note">Se guarda solo en este navegador, nunca en el repo, y no se vuelve a pedir. Cada minuto encendido cuesta US$0,06: apagalo al terminar.</p>
+   <div class="geny-cfg card sm mirror-cfg" id="mirrorCfg" hidden>
+    <p class="k">Recorte de la pantalla del celular</p>
+    <label>Arriba <input type="range" min="0" max="40" step="0.5" data-side="t"></label>
+    <label>Abajo <input type="range" min="0" max="40" step="0.5" data-side="b"></label>
+    <label>Izquierda <input type="range" min="0" max="40" step="0.5" data-side="l"></label>
+    <label>Derecha <input type="range" min="0" max="40" step="0.5" data-side="r"></label>
     <div class="geny-cfg-act">
-     <button type="submit" class="geny-btn sm" id="genySave">Guardar</button>
-     <button type="button" class="geny-ghost sm geny-forget" id="genyForget">Borrar token</button>
+     <button type="button" class="geny-btn sm" id="mirrorAuto">Automático</button>
+     <button type="button" class="geny-ghost sm" id="mirrorDone">Listo</button>
     </div>
-   </form>
+   </div>
   </div>
   <div class="art geny-art" data-a>
    <div class="geny-phone" id="genyPhone">
-    <div class="geny-screen" id="genyScreen"></div>
-    <div class="geny-shield" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><b>Ingresando de forma segura…</b></div>
-    <div class="geny-idle" id="genyIdle">
-     <img src="images/ventana-movimiento.webp" alt="Pantalla de la app de colaboradores de Punto OK">
-     <div class="geny-idle-msg"><span class="geny-spin" aria-hidden="true"></span><b id="genyIdleTxt">Teléfono apagado</b></div>
-    </div>
+    <div class="mirror-screen" id="mirrorScreen"><video id="mirrorVideo" muted playsinline></video></div>
+    <div class="geny-idle" id="genyIdle"></div>
    </div>
   </div>
  </div>
@@ -675,6 +667,6 @@
  <div class="ov-grid" id="ovGrid"></div>
 </div>
 
-<script src="presentacion.js?v=32"></script>
+<script src="presentacion.js?v=38"></script>
 </body>
 </html>

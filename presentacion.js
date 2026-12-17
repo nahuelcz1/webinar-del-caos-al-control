@@ -310,7 +310,7 @@
   /* slide "app en vivo": teléfono de Genymotion SaaS dentro de la página.
      El token de la API NO está en el código: se carga desde el panel ⚙ y queda solo en este navegador. */
   const genyPhone = $('#genyPhone');
-  if (genyPhone) {
+  if (genyPhone && $('#genyStart')) {   // Genymotion quedó desactivado: el slide muestra el celular real compartido
     const GENY = 'https://api.geny.io/cloud';
     const PLAYER = 'https://cdn.jsdelivr.net/npm/@genymotion/device-web-player@4.2.1/dist/';
     const store = {
@@ -349,7 +349,7 @@
         list.forEach(rc => { const o = document.createElement('option'); o.value = rc.uuid; o.textContent = rc.name; recipeSel.appendChild(o); });
         const saved = recipe();
         // la recipe "PuntoOK webinar" (Android 14 con GApps y la app) siempre tiene prioridad
-        const own = list.find(rc => /puntook/i.test(rc.name));
+        const own = list.filter(rc => /puntook/i.test(rc.name)).sort((x, y) => String(y.created_at || y.updated_at || '').localeCompare(String(x.created_at || x.updated_at || '')))[0]; // si hay varias, la más nueva
         if (own) recipeSel.value = own.uuid;
         else if (saved && list.some(rc => rc.uuid === saved)) recipeSel.value = saved;
         else { const pick = list.find(rc => /android 14\.0 - genymotion phone/i.test(rc.name)) || list.find(rc => /android 15/i.test(rc.name)); if (pick) recipeSel.value = pick.uuid; }
@@ -418,7 +418,14 @@
         return;
       }
       // revisa las recipes en cada encendido: así toma "PuntoOK webinar" apenas existe, también en el navegador del presentador
-      try { const r = await loadRecipes(); if (r) store.set('geny_recipe', r); } catch (e) {}
+      try { const r = await loadRecipes(); if (r) store.set('geny_recipe', r); }
+      catch (e) {
+        if (/token no es v/.test(e.message)) {   // el token se borró o venció en Genymotion: lo olvida y pide uno nuevo
+          store.del('geny_token'); openCfg(true, true); pendingStart = true;
+          status('El token guardado ya no sirve. Pegá un token nuevo de Genymotion.', 'err');
+          return;
+        }
+      }
       if (!recipe()) { gear.hidden = false; openCfg(true); status('Elegí el teléfono (recipe) y tocá Guardar.', 'err'); return; }
       setBusy(true); genyPhone.classList.add('booting'); idleTxt.textContent = 'Encendiendo…';
       try {
@@ -656,4 +663,112 @@
   /* inicio */
   const start = parseInt(location.hash.slice(1), 10);
   go(start ? start - 1 : 0, true);
+})();
+
+/* =========================================================
+   "Mostrar mi celular": la pantalla de un celular real (duplicada en la PC con
+   AirPlay/LetsView, scrcpy, etc.) se muestra dentro del marco del slide del teléfono.
+   Chrome pide elegir la ventana; el recorte se ajusta solo y se puede corregir a mano.
+   ========================================================= */
+(() => {
+  const phone = document.getElementById('genyPhone');
+  const box = document.getElementById('mirrorScreen');
+  const video = document.getElementById('mirrorVideo');
+  const startBtn = document.getElementById('mirrorStart');
+  if (!phone || !box || !video || !startBtn) return;
+  const stopBtn = document.getElementById('mirrorStop');
+  const adjBtn = document.getElementById('mirrorAdj');
+  const cfg = document.getElementById('mirrorCfg');
+  const ranges = [...cfg.querySelectorAll('input[type=range]')];
+  const statusEl = document.getElementById('genyStatus');
+  const KEY = 'mirror_crop';
+  let stream = null, crop = null, prevStatus = '';
+
+  const loadCrop = () => { try { return JSON.parse(localStorage.getItem(KEY)); } catch (e) { return null; } };
+  const saveCrop = () => { try { localStorage.setItem(KEY, JSON.stringify(crop)); } catch (e) {} };
+  const syncRanges = () => ranges.forEach(r => { r.value = crop[r.dataset.side]; });
+
+  // ubica el video para que el recorte (en % del cuadro capturado) llene la pantalla del marco
+  function layout() {
+    const vw = video.videoWidth, vh = video.videoHeight;
+    if (!vw || !vh || !crop) return;
+    const W = box.clientWidth, H = box.clientHeight;
+    const cx = vw * crop.l / 100, cy = vh * crop.t / 100;
+    const cw = vw * (1 - (crop.l + crop.r) / 100), ch = vh * (1 - (crop.t + crop.b) / 100);
+    if (cw <= 0 || ch <= 0) return;
+    const s = Math.max(W / cw, H / ch);
+    video.style.width = vw * s + 'px';
+    video.style.height = vh * s + 'px';
+    video.style.left = (-cx * s + (W - cw * s) / 2) + 'px';
+    video.style.top = (-cy * s + (H - ch * s) / 2) + 'px';
+  }
+
+  // recorte automático: saca la barra de título de la ventana y las barras negras alrededor de la pantalla
+  function autoCrop() {
+    const vw = video.videoWidth, vh = video.videoHeight;
+    if (!vw || !vh) return { t: 0, b: 0, l: 0, r: 0 };
+    const w = 240, h = Math.max(2, Math.round(vh * w / vw));
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    const g = c.getContext('2d', { willReadFrequently: true });
+    g.drawImage(video, 0, 0, w, h);
+    const d = g.getImageData(0, 0, w, h).data;
+    const lum = (x, y) => { const i = (y * w + x) * 4; return 0.3 * d[i] + 0.59 * d[i + 1] + 0.11 * d[i + 2]; };
+    let t = 0, b = h - 1, l = 0, r = w - 1;
+    // fracción de píxeles de una fila/columna (dentro del recorte actual) que cumplen una condición
+    const rowFrac = (y, f) => { let n = 0; for (let x = l; x <= r; x++) if (f(lum(x, y))) n++; return n / (r - l + 1); };
+    const colFrac = (x, f) => { let n = 0; for (let y = t; y <= b; y++) if (f(lum(x, y))) n++; return n / (b - t + 1); };
+    // 1) barra de título: franja de arriba (hasta 10 % del alto) casi toda del mismo tono que la primera fila
+    const ref = lum(Math.round(w / 2), 0), same = v => Math.abs(v - ref) < 22;
+    let tb = 0; while (tb < h * 0.1 && rowFrac(tb, same) > 0.85) tb++;
+    if (tb > 0 && tb < h * 0.1) t = tb;
+    // 2) barras negras: se recortan mientras la línea sea casi toda negra (se repite hasta que no cambie)
+    const dark = v => v < 26;
+    for (let k = 0, changed = true; changed && k < 6; k++) {
+      changed = false;
+      while (t < b && rowFrac(t, dark) > 0.97) { t++; changed = true; }
+      while (b > t && rowFrac(b, dark) > 0.97) { b--; changed = true; }
+      while (l < r && colFrac(l, dark) > 0.97) { l++; changed = true; }
+      while (r > l && colFrac(r, dark) > 0.97) { r--; changed = true; }
+    }
+    const pct = (n, tot) => Math.min(40, Math.max(0, Math.round(n / tot * 1000) / 10));
+    return { t: pct(t, h), b: pct(h - 1 - b, h), l: pct(l, w), r: pct(w - 1 - r, w) };
+  }
+
+  function setUI(on) {
+    phone.classList.toggle('mirror', on);
+    startBtn.hidden = on; stopBtn.hidden = !on; adjBtn.hidden = !on;
+    if (!on) { cfg.hidden = true; adjBtn.setAttribute('aria-expanded', 'false'); }
+  }
+
+  async function start() {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) { statusEl.textContent = 'Este navegador no permite compartir ventanas. Usá Chrome.'; return; }
+    try {
+      stream = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 30, displaySurface: 'window', cursor: 'never' }, audio: false, selfBrowserSurface: 'exclude', surfaceSwitching: 'include' });
+    } catch (e) { statusEl.textContent = 'No se eligió ninguna ventana: abrí LetsView y volvé a tocar Encender teléfono.'; return; }
+    video.srcObject = stream;
+    await video.play().catch(() => {});
+    prevStatus = statusEl.textContent;
+    setUI(true);
+    statusEl.textContent = 'Teléfono encendido.';
+    stream.getVideoTracks()[0].addEventListener('ended', stop);
+    const saved = loadCrop();
+    const go = () => { crop = saved || autoCrop(); syncRanges(); layout(); };
+    if (video.videoWidth) setTimeout(go, 300); else video.addEventListener('loadedmetadata', () => setTimeout(go, 300), { once: true });
+  }
+
+  function stop() {
+    if (stream) stream.getTracks().forEach(t => t.stop());
+    stream = null; video.srcObject = null;
+    setUI(false);
+    statusEl.textContent = prevStatus || 'El teléfono está apagado.';
+  }
+
+  startBtn.addEventListener('click', start);
+  stopBtn.addEventListener('click', stop);
+  adjBtn.addEventListener('click', () => { cfg.hidden = !cfg.hidden; adjBtn.setAttribute('aria-expanded', String(!cfg.hidden)); });
+  document.getElementById('mirrorDone').addEventListener('click', () => { cfg.hidden = true; adjBtn.setAttribute('aria-expanded', 'false'); });
+  document.getElementById('mirrorAuto').addEventListener('click', () => { crop = autoCrop(); syncRanges(); layout(); saveCrop(); });
+  ranges.forEach(r => r.addEventListener('input', () => { if (!crop) return; crop[r.dataset.side] = parseFloat(r.value); layout(); saveCrop(); }));
+  video.addEventListener('resize', layout);
+  addEventListener('resize', layout);
 })();
