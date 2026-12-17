@@ -749,7 +749,7 @@
     await video.play().catch(() => {});
     prevStatus = statusEl.textContent;
     setUI(true);
-    statusEl.textContent = 'Teléfono encendido.';
+    statusEl.textContent = '';
     stream.getVideoTracks()[0].addEventListener('ended', stop);
     const saved = loadCrop();
     const go = () => { crop = saved || autoCrop(); syncRanges(); layout(); };
@@ -760,7 +760,7 @@
     if (stream) stream.getTracks().forEach(t => t.stop());
     stream = null; video.srcObject = null;
     setUI(false);
-    statusEl.textContent = prevStatus || 'El teléfono está apagado.';
+    statusEl.textContent = '';
   }
 
   startBtn.addEventListener('click', start);

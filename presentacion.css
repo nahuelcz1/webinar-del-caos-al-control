@@ -763,3 +763,6 @@ body.on-phone .cursor-glow{opacity:0!important}
 .geny-phone.mirror::before{z-index:7}
 .mirror-cfg label{display:grid;grid-template-columns:88px 1fr;align-items:center;flex-direction:row;gap:10px}
 .mirror-cfg input[type=range]{padding:0;border:0;accent-color:var(--blue);background:none}
+
+/* sin texto de estado: solo se muestra si hay un aviso */
+.geny-status:empty{display:none}
